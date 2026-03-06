@@ -1,0 +1,46 @@
+{
+  "PROP-3A9F1C": {
+    "proposal_id": "PROP-3A9F1C",
+    "created_at": "2026-03-06T00:00:00Z",
+    "status": "approved",
+    "approved_at": "2026-03-06T01:00:00Z",
+    "root_cause": "tool_failure",
+    "affected_component": "TOOLS",
+    "confidence_score": 0.91,
+    "proposed_rule": "All external tool/API calls must implement retry logic with exponential backoff (max 3 retries, delays: 1s, 2s, 4s) and graceful degradation on final failure. When a primary tool fails, always check for a documented fallback before reporting failure to the user.",
+    "rationale": "Three separate tool failures were logged (Telegram rate limit, TikTok browser block, cron delimiter error) that could have been resolved with fallback logic. The cost of implementing retry/fallback once is dramatically lower than the cost of each silent failure. Tool failures are often transient — one retry resolves 60%+ of them.",
+    "implementation_hint": "Append to TOOLS.md § Tool Reliability: 'All tool calls: try primary → wait 1s → retry → wait 2s → retry → wait 4s → fallback tool → report failure.' Document fallback for each tool in TOOLS.md.",
+    "example_before": "Telegram send returns 429, task silently fails, Jason receives briefing 43 minutes late.",
+    "example_after": "429 received → 1s backoff → retry succeeds. If 3 retries fail → log + alert Jason immediately.",
+    "source_event_ids": ["EVT-A1B2C3D4", "EVT-G7H8I9J0", "EVT-I9J0K1L2"]
+  },
+  "PROP-7B2E4F": {
+    "proposal_id": "PROP-7B2E4F",
+    "created_at": "2026-03-06T00:00:00Z",
+    "status": "approved",
+    "approved_at": "2026-03-06T01:15:00Z",
+    "root_cause": "context_loss",
+    "affected_component": "SOUL",
+    "confidence_score": 0.93,
+    "proposed_rule": "On ANY multi-step task (>3 tool calls or >5 minutes estimated duration): (1) Write task state to SESSION-STATE.md at the START of the task. (2) Write checkpoint after each major step. (3) When spawning a sub-agent, immediately log: label, estimated duration, and spawned-at timestamp to SESSION-STATE.md in the same turn as the spawn call.",
+    "rationale": "Two critical context-loss failures resulted in lost sub-agent results and broken state sync across sessions. Context compaction is deterministic — it WILL happen on long tasks. External state files are the only reliable persistence layer. The cost of writing state is <5 tokens; the cost of losing it is 30-60 minutes of recovery.",
+    "implementation_hint": "Add to SOUL.md § WAL Protocol: 'Task start → write to SESSION-STATE.md. Sub-agent spawn → log label + ETA to SESSION-STATE.md immediately. Step boundary → checkpoint write.' Update WAL flush thresholds to include task-step boundaries, not just context % thresholds.",
+    "example_before": "Sub-agent spawned at 72% context. 40 minutes later, Veya has no record of the label or task — has to re-read raw logs.",
+    "example_after": "Sub-agent spawned → SESSION-STATE.md immediately updated with label, ETA, task description. Context compacts — state survives. Recovery in <10 seconds.",
+    "source_event_ids": ["EVT-D4E5F6G7", "EVT-F6G7H8I9"]
+  },
+  "PROP-5C8D2A": {
+    "proposal_id": "PROP-5C8D2A",
+    "created_at": "2026-03-06T00:00:00Z",
+    "status": "pending",
+    "root_cause": "overconfidence",
+    "affected_component": "SOUL",
+    "confidence_score": 0.89,
+    "proposed_rule": "Before making factual claims in a domain where internal knowledge confidence is below 0.75 (or where information may be time-sensitive), perform a web search to verify. Flag any claim as 'unverified' if search cannot be performed. Never present uncertain information with high confidence.",
+    "rationale": "The Solana DeFi explanation failure caused reputational damage — Jason received and may have relayed incorrect information presented with false confidence. Overconfidence failures are disproportionately costly because they propagate: the recipient of wrong information acts on it. A 3-second web search or a simple 'I'm not certain, let me verify' eliminates this class of failure entirely.",
+    "implementation_hint": "Add to SOUL.md § Hard Rules: 'For factual claims in specialized domains (finance, medicine, law, crypto protocols, current events): if confidence < 0.75, either search first or explicitly state confidence level before answering. Never present uncertain domain knowledge as certain.'",
+    "example_before": "Veya explains DeFi protocol mechanics confidently. 2 of the claims are wrong. Jason sends them to a prospect.",
+    "example_after": "Veya searches for current protocol docs before explaining, or says 'I'm ~60% confident here — want me to verify before you share this?'",
+    "source_event_ids": ["EVT-H8I9J0K1", "EVT-C3D4E5F6"]
+  }
+}
